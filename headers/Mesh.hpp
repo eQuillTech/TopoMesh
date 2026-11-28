@@ -172,7 +172,8 @@ public:
 	bool read(const std::string &sPath);
 
 	std::size_t numVertex() const{return _vertex.size();}
-	
+	std::size_t numTriang() const;
+
 	void operator*=(const trf3 &T){operator*=(atr3(T));}
 	void operator*=(const atr3 &T);
 	

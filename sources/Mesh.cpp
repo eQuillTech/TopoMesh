@@ -494,4 +494,15 @@ void Mesh::Submesh::Zone::build(const std::vector<int>& iTris)
 	}
 }
 
+std::size_t Mesh::numTriang() const
+{
+	double nTris = 0; // initialize
+	for(auto& sm: _submesh)
+	{
+		nTris += sm.second->numTriang();
+		
+	}
+	return nTris;
+}
+
 

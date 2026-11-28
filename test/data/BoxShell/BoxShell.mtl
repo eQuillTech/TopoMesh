@@ -1,0 +1,6 @@
+newmtl inner_box
+Kd 0.059 0.137 0.980
+d 1.000
+newmtl outer_box
+Kd 0.059 0.137 0.980
+d 1.000
