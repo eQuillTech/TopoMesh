@@ -14,9 +14,6 @@
 #include "weiss.hpp"
 #include "gfrm3.hpp"
 
-typedef std::tuple<pnt3,vtr3,pnt2> MeshVertex;//Coord,Normal,TexCoord
-typedef std::vector<MeshVertex> MeshVertexVector;
-
 //Wavefront vertex assignment
 struct WFTIndex
 {
@@ -140,15 +137,18 @@ public:
 		Mesh* _mesh;
 		
 	public:
-		TriIndexVector _tris;
+		TriIndexVector _iCoord;
+		TriIndexVector _iNormal;
+		TriIndexVector _iTex{};
+
 		atr3 _T;
 
 		Submesh(Mesh* m) { _mesh = m; }
 		~Submesh();
-		std::size_t numTriang() const{return _tris.size();}
+		std::size_t numTriang() const{return _iCoord.size();}
 
-		void operator*=(const atr3 &T){_T*=T;}
-		void operator/=(const atr3 &T){_T/=T;}
+		void operator*=(const atr3 &T);
+		void operator/=(const atr3 &T);
 
 		void buildZones();
 		const bool isIn(const pnt3 &P);
@@ -160,7 +160,9 @@ public:
 	std::map<std::string,Submesh*> _submesh;
 	Submesh* _currentSubmesh;
 	
-	MeshVertexVector _vertex;
+	std::vector<pnt3> _coord{};
+	std::vector<vtr3> _normal{};
+	std::vector<pnt2> _tex{};
 
 	Mesh();
 	~Mesh();
@@ -171,7 +173,7 @@ public:
 	// Returns false (leaving the mesh empty) if the file cannot be opened or parsed.
 	bool read(const std::string &sPath);
 
-	std::size_t numVertex() const{return _vertex.size();}
+	std::size_t numVertex() const{return _coord.size();}
 	std::size_t numTriang() const;
 
 	void operator*=(const trf3 &T){operator*=(atr3(T));}
