@@ -283,13 +283,13 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 	double nCrossings = 0; // initialize
 	if(numTriang() == 0) return 0;
 	
+	double tol = _mesh->_range.diag().len()/1.e6;
 	// find initial ray point Q0
 	pnt3 Q0;
 	vtr3 n; // normal
 	for (auto& t: _tris)
 	{
 		pnt3 p[3] = {std::get<0>(_mesh->_vertex[t._i]), std::get<0>(_mesh->_vertex[t._j]), std::get<0>(_mesh->_vertex[t._k])};
-		
 		Q0 = p[0] + ((p[1] - p[0]) + (p[2] - p[0]))/3.; // midpoint
 		n = (p[1] - p[0]).cross(p[2] - p[0]); // normal
 		if (n.cross(Q0 - P).len() > 1.e-6) // accept if not parallel
@@ -303,7 +303,7 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 	do
 	{
 		colinear = false;
-		vtr3 dQ = 1.e-6*(2.*mth::random() - 1.)*n; // new increment
+		vtr3 dQ = tol*(2.*mth::random() - 1.)*n; // new increment
 		pnt3 Q = Q0 + dQ;
 		if (_zone) // use BVH
 		{
@@ -351,11 +351,12 @@ double Mesh::Submesh::Zone::crossings(pnt3 P, pnt3 Q, bool &colinear)
 	vtr3 d = Q - P;
 	auto& C = _range.min();
 	auto diag = _range.diag();
+	const double tol = diag.len()/1.e6;
 	double tLim[2] = {0, std::numeric_limits<double>::infinity()};
 	for (int i = 0; i < 3; ++i)
 	{
 		double x[2] = {C(i), C(i) + diag(i)};
-		if (abs(d(i)) < 1.e-12) // parallel
+		if (abs(d(i)) < tol) // parallel
 		{
 			if (P(i) < x[0] || P(i) > x[1]) { return 0; } // outside
 			continue;
@@ -413,9 +414,11 @@ const bool Mesh::isIn(const pnt3 &P, const std::vector<std::string>& submeshName
 // bounding-volume hierarchy (in progress)
 void Mesh::Submesh::buildZones()
 {
+	vtr3 diag = _mesh->_range.diag();
+	double tol = diag.len()/1.e6;
 	for (int i: {0, 1, 2})
 	{
-		if (_mesh->_range.diag()(i) < 1.e-8) return; // TODO: quadtree
+		if (_mesh->_range.diag()(i) < tol) return; // TODO: quadtree
 	}
 	_zone = new Submesh::Zone(_mesh->_range, this);
 	auto iTris = std::vector<int>(_tris.size());
@@ -447,7 +450,6 @@ void Mesh::Submesh::Zone::build(const std::vector<int>& iTris)
 	std::vector<int> subTris[8]{};
 	for (auto iTri: iTris)
 	{
-		bool split = false;
 		const auto& tri = tris[iTri];
 		pnt3 V[3] = {std::get<0>(verts[tri._i]), std::get<0>(verts[tri._j]), std::get<0>(verts[tri._k])};
 		auto& C = _range._min;
