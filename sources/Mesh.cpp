@@ -283,28 +283,21 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 	double nCrossings = 0; // initialize
 	if(numTriang() == 0) return 0;
 	
+	const int maxAttempts = 5000;
 	double tol = _mesh->_range.diag().len()/1.e6;
-	// find initial ray point Q0
-	pnt3 Q0;
-	vtr3 n; // normal
-	for (auto& t: _tris)
-	{
-		pnt3 p[3] = {std::get<0>(_mesh->_vertex[t._i]), std::get<0>(_mesh->_vertex[t._j]), std::get<0>(_mesh->_vertex[t._k])};
-		Q0 = p[0] + ((p[1] - p[0]) + (p[2] - p[0]))/3.; // midpoint
-		n = (p[1] - p[0]).cross(p[2] - p[0]); // normal
-		if (n.cross(Q0 - P).len() > 1.e-6) // accept if not parallel
-		{
-			n = n.norm();
-			break;
-		}
-	}
-	
+	// find ray point Q
 	bool colinear = false;
-	do
+	for (int attempt = 0; attempt < maxAttempts; ++attempt)
 	{
+		int it = static_cast<double>(_tris.size())*mth::random();
+		auto& t = _tris[it]; // random triangle
+		pnt3 p[3] = {std::get<0>(_mesh->_vertex[t._i]), std::get<0>(_mesh->_vertex[t._j]),std::get<0>(_mesh->_vertex[t._k])};
+		double u = mth::random(), v = mth::random();
+		if (u + v > 1.) { u = 1. - u; v = 1. - v;}
+		pnt3 Q = p[0] + u*(p[1] - p[0]) + v*(p[2] - p[0]); // random point in triangle
+		if((Q - P).len() < tol) continue;
+	
 		colinear = false;
-		vtr3 dQ = tol*(2.*mth::random() - 1.)*n; // new increment
-		pnt3 Q = Q0 + dQ;
 		if (_zone) // use BVH
 		{
 			nCrossings = _zone->crossings(P, Q, colinear);
@@ -318,7 +311,8 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 				if (colinear) break;
 			}
 		}
-	} while (colinear);
+		if (!colinear) break;
+	}
 	return nCrossings;
 }
 
@@ -326,8 +320,6 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 double Mesh::Submesh::crossings(const pnt3 &P, pnt3 Q, bool &colinear)
 {
 	double nCrossings = 0; // initialize
-	
-	int i = 0;
 	for (auto& tri: _tris )
 	{
 		nCrossings += _mesh->crossings(P, Q, tri, colinear);
@@ -356,7 +348,7 @@ double Mesh::Submesh::Zone::crossings(pnt3 P, pnt3 Q, bool &colinear)
 	for (int i = 0; i < 3; ++i)
 	{
 		double x[2] = {C(i), C(i) + diag(i)};
-		if (abs(d(i)) < tol) // parallel
+		if (std::abs(d(i)) < tol) // parallel
 		{
 			if (P(i) < x[0] || P(i) > x[1]) { return 0; } // outside
 			continue;
