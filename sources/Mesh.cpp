@@ -262,7 +262,7 @@ double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 		if (nInter > 1)
 		{
 			colinear = true;
-			return 0.; // intersects two vertices, change q
+			return 0.; // intersects two vertices, change Q
 		}
 
 		if (nInter == 1) { // intersects a shared edge
@@ -355,8 +355,8 @@ double Mesh::Submesh::Zone::crossings(pnt3 P, pnt3 Q, bool &colinear)
 		}
 		double t[2] = {(x[0] - P(i))/d(i), (x[1] - P(i))/d(i)};
 		if (t[0] > t[1]) std::swap(t[0], t[1]);
-		tLim[0] = fmax(tLim[0], t[0]);
-		tLim[1] = fmin(tLim[1], t[1]);
+		tLim[0] = std::max(tLim[0], t[0]);
+		tLim[1] = std::min(tLim[1], t[1]);
 		if (tLim[0] > tLim[1]) { return 0; } // misses box
 	}
 
@@ -403,7 +403,7 @@ const bool Mesh::isIn(const pnt3 &P, const std::vector<std::string>& submeshName
 	return nCrossings != 0.;
 }
 
-// bounding-volume hierarchy (in progress)
+// build octree for a submesh
 void Mesh::Submesh::buildZones()
 {
 	vtr3 diag = _mesh->_range.diag();
@@ -418,7 +418,7 @@ void Mesh::Submesh::buildZones()
 	_zone->build(iTris);
 }
 
-// bounding-volume hierarchy
+// build octree for all submeshes
 void Mesh::buildZones()
 {
 	for (auto sm: _submesh)
