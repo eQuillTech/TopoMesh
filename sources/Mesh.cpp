@@ -354,8 +354,8 @@ double Mesh::Submesh::Zone::crossings(pnt3 P, pnt3 Q, bool &colinear)
 {
 	double s = 0;
 	vtr3 d = Q - P;
-	auto& C = _range.min();
-	auto diag = _range.diag();
+	auto C = _range.min() - (kExpand - 1.)/2.*_range.diag();
+	const auto diag = kExpand*_range.diag();
 	const double tol = diag.len()/1.e6;
 	double tLim[2] = {0, std::numeric_limits<double>::infinity()};
 	for (int i = 0; i < 3; ++i)
@@ -457,31 +457,22 @@ void Mesh::Submesh::Zone::build(const std::vector<int>& iTris)
 	{
 		const auto& tri = tris[iTri];
 		pnt3 V[3] = {verts[tri._i], verts[tri._j], verts[tri._k]};
-		auto& C = _range._min;
-		vtr3 r[3] = {V[0] - C, V[1] - C, V[2] - C};
 		
-		bool first = true;
-		int iZone = -1;// init invalid
-		for (int m = 0; m < 3; ++m)
-		{
-			int i = 2.*r[m](0)/_range.diag()(0) > 1. ? 1 : 0;
-			int j = 2.*r[m](1)/_range.diag()(1) > 1. ? 1 : 0;
-			int k = 2.*r[m](2)/_range.diag()(2) > 1. ? 1 : 0;
-			if (first)
-			{
-				iZone = 4*i + 2*j + k;
-				first = false;
-			}
-			else if (iZone != 4*i + 2*j + k) // split across subzones
-			{
-				iZone = -1;// invalid
-				break;
-			}
-		}
-		if(iZone == -1)
-			_iTris.push_back(iTri); // insert in this zone
-		else
+		auto& C = _range._min;
+		vtr3 dr =((V[0] - C) + (V[1] - C) + (V[2] - C))/3.;
+		int i = 2.*dr(0)/_range.diag()(0) > 1. ? 1 : 0;
+		int j = 2.*dr(1)/_range.diag()(1) > 1. ? 1 : 0;
+		int k = 2.*dr(2)/_range.diag()(2) > 1. ? 1 : 0;
+		int iZone = 4*i + 2*j + k;
+		
+		pnt3 boxCenter = C + vtr3((i + 0.5)*subDiag(0), (j + 0.5)*subDiag(1), (k + 0.5)*subDiag(2));
+		vtr3 boxDiag = kExpand*subDiag;
+		gfrm3 box(boxCenter, boxDiag, idx3::Imid);
+		
+		if(box.isIn(V[0])&&box.isIn(V[1])&&box.isIn(V[2]))
 			subTris[iZone].push_back(iTri);// insert in subzone
+		else
+			_iTris.push_back(iTri); // insert in this zone
 	}
 	for (int iZone = 0; iZone < 8; ++iZone) // now distribute tris
 	{
