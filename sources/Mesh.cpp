@@ -46,15 +46,16 @@ bool Mesh::Range::isIn(const pnt3 &P)
 
 Mesh::Mesh()
 {
-	_vertex.emplace_back(pnt3(-1.,-1.,0),vtr3::Z,pnt2(0.,1.));
-	_vertex.emplace_back(pnt3(1.,-1.,0),vtr3::Z,pnt2(1.,1.));
-	_vertex.emplace_back(pnt3(1.,1.,0),vtr3::Z,pnt2(1.,0.));
-	_vertex.emplace_back(pnt3(-1.,1.,0),vtr3::Z,pnt2(0.,0.));
+	
+	_coord = { pnt3(-1.,-1.,0), pnt3(1.,-1.,0), pnt3(1.,1.,0), pnt3(-1.,1.,0) };
+	_normal = { vtr3::Z, vtr3::Z, vtr3::Z, vtr3::Z };
+	_tex = { pnt2(0.,1.), pnt2(1.,1.), pnt2(1.,0.), pnt2(0.,0.) };
 
 	_currentSubmesh=new Submesh(this);
 	_submesh["empty"]=_currentSubmesh;
-	_currentSubmesh->_tris.emplace_back(0,1,2);
-	_currentSubmesh->_tris.emplace_back(0,2,3);
+	_currentSubmesh->_iCoord = { {0,1,2}, {0,2,3} };
+	_currentSubmesh->_iNormal = { {0,1,2}, {0,2,3} };
+	_currentSubmesh->_iTex = { {0,1,2}, {0,2,3} };
 }
 
 Mesh::~Mesh()
@@ -68,8 +69,11 @@ void Mesh::clear()
 	for(auto &[key, submesh]:_submesh)
 		delete submesh;
 	_submesh.clear();
-	_vertex.clear();
 	_currentSubmesh=nullptr;
+	
+	_coord.clear();
+	_normal.clear();
+	_tex.clear();
 }
 
 // Resolve a (possibly negative, i.e. relative) 1-based .obj index to a 0-based index.
@@ -86,44 +90,8 @@ bool Mesh::read(const std::string &sPath)
 
 	clear();
 
-	std::vector<pnt3> position;
-	std::vector<vtr3> normal;
-	std::map<std::pair<long,long>,std::size_t> vertexIndex; // (position,normal) -> mesh vertex
+	//std::map<std::pair<long,long>,std::size_t> vertexIndex{}; // (position,normal) -> mesh vertex
 	bool ok=true;
-
-	auto vertexFor=[&](const std::string &token)->long
-	{
-		// token is v, v/vt, v//vn or v/vt/vn; texture index is ignored
-		long iv=0,in=0;
-		bool hasNormal=false;
-		const std::size_t s1=token.find('/');
-		iv=std::strtol(token.c_str(),nullptr,10);
-		if(s1!=std::string::npos)
-		{
-			const std::size_t s2=token.find('/',s1+1);
-			if(s2!=std::string::npos&&s2+1<token.size())
-			{
-				in=std::strtol(token.c_str()+s2+1,nullptr,10);
-				hasNormal=true;
-			}
-		}
-		const long ip=resolveObjIndex(iv,position.size());
-		if(iv==0||ip<0||ip>=static_cast<long>(position.size())) return -1;
-		long inorm=-1;
-		if(hasNormal)
-		{
-			inorm=resolveObjIndex(in,normal.size());
-			if(in==0||inorm<0||inorm>=static_cast<long>(normal.size())) return -1;
-		}
-		const auto key=std::make_pair(ip,inorm);
-		auto it=vertexIndex.find(key);
-		if(it!=vertexIndex.end()) return static_cast<long>(it->second);
-		const std::size_t index=_vertex.size();
-		_vertex.emplace_back(position[ip],hasNormal?normal[inorm]:vtr3::Z,pnt2(0.,0.));
-		vertexIndex[key]=index;
-		return static_cast<long>(index);
-	};
-
 	auto useSubmesh=[&](const std::string &name)
 	{
 		auto it=_submesh.find(name);
@@ -143,13 +111,19 @@ bool Mesh::read(const std::string &sPath)
 		if(tag=="v")
 		{
 			double x,y,z;
-			if(ss>>x>>y>>z) position.emplace_back(x,y,z);
+			if(ss>>x>>y>>z) _coord.emplace_back(x,y,z);
 			else ok=false;
 		}
 		else if(tag=="vn")
 		{
 			double x,y,z;
-			if(ss>>x>>y>>z) normal.emplace_back(x,y,z);
+			if(ss>>x>>y>>z) _normal.emplace_back(x,y,z);
+			else ok=false;
+		}
+		else if(tag=="vt")
+		{
+			double x,y;
+			if(ss>>x>>y)_tex.emplace_back(x,y);
 			else ok=false;
 		}
 		else if(tag=="usemtl")
@@ -160,21 +134,56 @@ bool Mesh::read(const std::string &sPath)
 			useSubmesh(name);
 		}
 		else if(tag=="f")
-		{
-			std::vector<long> index;
+		{		// token is v, v/vt, v//vn or v/vt/vn
+			if(!_currentSubmesh) useSubmesh("default");
+			
+			std::vector<long> iv{}, ivn{}, ivt{};
 			std::string token;
 			while(ss>>token)
 			{
-				const long i=vertexFor(token);
-				if(i<0){ok=false;break;}
-				index.push_back(i);
+				const std::size_t s1=token.find('/');
+				iv.emplace_back(std::strtol(token.c_str(),nullptr,10) - 1);
+				if(s1!=std::string::npos)
+				{
+					const std::size_t s2=token.find('/',s1+1);
+					if(s2==std::string::npos)
+					{
+						ivt.emplace_back(std::strtol(token.c_str()+s1+1,nullptr,10) - 1);
+					}
+					else
+					{
+						ivn.emplace_back(std::strtol(token.c_str()+s1+1,nullptr,10) - 1);
+						ivt.emplace_back(std::strtol(token.c_str()+s2+1,nullptr,10) - 1);
+					}
+				}
 			}
-			if(ok&&index.size()<3) ok=false;
+			if(ok&&iv.size()<3) ok=false;
 			if(!ok) break;
-			if(!_currentSubmesh) useSubmesh("default");
-			for(std::size_t k=1;k+1<index.size();++k)
+			
+			switch(iv.size())
 			{
-				_currentSubmesh->_tris.emplace_back(index[0],index[k],index[k+1]);
+				case 3:
+					_currentSubmesh->_iCoord.emplace_back(iv[0],iv[1],iv[2]);
+					if(ivn.size() == 3) _currentSubmesh->_iNormal.emplace_back(ivn[0],ivn[1],ivn[2]);
+					if(ivt.size() == 3) _currentSubmesh->_iTex.emplace_back(ivt[0],ivt[1],ivt[2]);
+					break;
+					
+				case 4: // split into triangles
+					_currentSubmesh->_iCoord.emplace_back(iv[0],iv[1],iv[2]);
+					_currentSubmesh->_iCoord.emplace_back(iv[2],iv[3],iv[0]);
+					
+					if(ivn.size() == 4){
+						_currentSubmesh->_iNormal.emplace_back(ivn[0],ivn[1],ivn[2]);
+						_currentSubmesh->_iNormal.emplace_back(ivn[2],ivn[3],ivn[0]);
+					}
+					if(ivt.size() == 4)
+					{
+						_currentSubmesh->_iTex.emplace_back(ivt[0],ivt[1],ivt[2]);
+						_currentSubmesh->_iTex.emplace_back(ivt[2],ivt[3],ivt[0]);
+					}
+					break;
+				default:
+					continue;
 			}
 		}
 	}
@@ -190,16 +199,18 @@ bool Mesh::read(const std::string &sPath)
  
 void Mesh::operator*=(const atr3 &T)
 {
-	for(auto &vertex:_vertex)
+	for(auto &P:_coord)
 	{
-		pnt3 &P=std::get<0>(vertex);
 		P*=T;
-		
-		vtr3 &nV=std::get<1>(vertex);
-		nV*=T.A();
 	}
 	_range.min()*=T;
 	_range.max()*=T;
+	
+	for (auto& sm: _submesh)
+	{
+		*sm.second *= T;
+	}
+
 }
 
 void Mesh::operator/=(const atr3 &T)
@@ -210,9 +221,9 @@ void Mesh::operator/=(const atr3 &T)
 void Mesh::findRange()
 {
 	_range.init();
-	for(auto &vertex:_vertex)
+	for(auto &P:_coord)
 	{
-		_range.expand(std::get<0>(vertex));
+		_range.expand(P);
 	}
 }
 
@@ -226,7 +237,7 @@ double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 		pnt3 pt[3];
 		for(int i=0;i<3;++i)
 		{
-			pt[i] = std::get<0>(_vertex[t._p[i]]);
+			pt[i] = _coord[t._p[i]];
 		}
 		vtr3 vt[3] = {P - pt[0], P - pt[1], P - pt[2]};
 	
@@ -277,6 +288,7 @@ Mesh::Submesh::~Submesh()
 	delete(_zone);
 }
 
+
 // Count ray crossings
 double Mesh::Submesh::crossings(const pnt3 &P)
 {
@@ -289,9 +301,9 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 	bool colinear = false;
 	for (int attempt = 0; attempt < maxAttempts; ++attempt)
 	{
-		int it = static_cast<double>(_tris.size())*mth::random();
-		auto& t = _tris[it]; // random triangle
-		pnt3 p[3] = {std::get<0>(_mesh->_vertex[t._i]), std::get<0>(_mesh->_vertex[t._j]),std::get<0>(_mesh->_vertex[t._k])};
+		int it = static_cast<double>(_iCoord.size())*mth::random();
+		auto& t = _iCoord[it]; // random triangle
+		pnt3 p[3] = {_mesh->_coord[t._i], _mesh->_coord[t._j], _mesh->_coord[t._k]};
 		double u = mth::random(), v = mth::random();
 		if (u + v > 1.) { u = 1. - u; v = 1. - v;}
 		pnt3 Q = p[0] + u*(p[1] - p[0]) + v*(p[2] - p[0]); // random point in triangle
@@ -305,7 +317,7 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 		else
 		{
 			nCrossings = 0.;
-			for (auto& tri: _tris)
+			for (auto& tri: _iCoord)
 			{
 				nCrossings += _mesh->crossings(P, Q, tri, colinear);
 				if (colinear) break;
@@ -320,7 +332,8 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 double Mesh::Submesh::crossings(const pnt3 &P, pnt3 Q, bool &colinear)
 {
 	double nCrossings = 0; // initialize
-	for (auto& tri: _tris )
+
+	for (auto& tri: _iCoord )
 	{
 		nCrossings += _mesh->crossings(P, Q, tri, colinear);
 		if (colinear) return 0;
@@ -363,7 +376,7 @@ double Mesh::Submesh::Zone::crossings(pnt3 P, pnt3 Q, bool &colinear)
 	// Ray penetrates box; check triangles
 	for (int iTri: _iTris)
 	{
-		s += _submesh->_mesh->crossings(P, Q, _submesh->_tris[iTri], colinear);
+		s += _submesh->_mesh->crossings(P, Q, _submesh->_iCoord[iTri], colinear);
 		if (colinear) return 0;
 	}
 
@@ -413,7 +426,7 @@ void Mesh::Submesh::buildZones()
 		if (_mesh->_range.diag()(i) < tol) return; // TODO: quadtree
 	}
 	_zone = new Submesh::Zone(_mesh->_range, this);
-	auto iTris = std::vector<int>(_tris.size());
+	auto iTris = std::vector<int>(_iCoord.size());
 	std::iota(iTris.begin(), iTris.end(), 0);
 	_zone->build(iTris);
 }
@@ -437,13 +450,13 @@ void Mesh::Submesh::Zone::build(const std::vector<int>& iTris)
 		_iTris = iTris;
 		return;
 	}
-	const auto& verts = _submesh->_mesh->_vertex;
-	const auto& tris = _submesh->_tris;
+	const auto& verts = _submesh->_mesh->_coord;
+	const auto& tris = _submesh->_iCoord;
 	std::vector<int> subTris[8]{};
 	for (auto iTri: iTris)
 	{
 		const auto& tri = tris[iTri];
-		pnt3 V[3] = {std::get<0>(verts[tri._i]), std::get<0>(verts[tri._j]), std::get<0>(verts[tri._k])};
+		pnt3 V[3] = {verts[tri._i], verts[tri._j], verts[tri._k]};
 		auto& C = _range._min;
 		vtr3 r[3] = {V[0] - C, V[1] - C, V[2] - C};
 		
@@ -499,4 +512,18 @@ std::size_t Mesh::numTriang() const
 	return nTris;
 }
 
+void Mesh::Submesh::operator*=(const atr3 &T)
+{
+	_T*=T;
+}
+
+void Mesh::Submesh::operator/=(const atr3 &T)
+{
+	for (auto& iNorms: _iNormal)
+	{
+		for (auto& p: iNorms._p)
+			_mesh->_normal[p] *= T.A();
+	}
+	_T/=T;
+}
 
