@@ -137,8 +137,8 @@ public:
 		Mesh* _mesh;
 		
 	public:
-		TriIndexVector _iCoord;
-		TriIndexVector _iNormal;
+		TriIndexVector _iCoord{};
+		TriIndexVector _iNormal{};
 		TriIndexVector _iTex{};
 
 		atr3 _T;

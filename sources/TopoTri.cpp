@@ -1765,28 +1765,31 @@ TopoTri::TopoTri
 	_currentSubmesh=new Submesh(this);
 	_submesh["topo"]=_currentSubmesh;
 
-	_currentSubmesh->_tris.clear();
+	_currentSubmesh->_iCoord.clear();
+	_currentSubmesh->_iNormal.clear();
+	_currentSubmesh->_iTex.clear();
+
 	std::vector<std::tuple<LattEdge, long, long>> edge_triangs; // Shared edges and sharing triangles
 	std::vector<std::list<long>> pt_edges(pts.size()); // Shared edges for each point
-	if (!BuildRowTriangles(flag_img, index_img, ext_width, ext_height, _currentSubmesh->_tris, edge_triangs, pt_edges))
+	if (!BuildRowTriangles(flag_img, index_img, ext_width, ext_height, _currentSubmesh->_iCoord, edge_triangs, pt_edges))
 	{
 		return;
 	}
 
 	// Eliminate unnecessary border points
-	if (!ReduceBorderPoints(flag_img, ext_width, ext_height, pts, _currentSubmesh->_tris, edge_triangs, pt_edges))
+	if (!ReduceBorderPoints(flag_img, ext_width, ext_height, pts, _currentSubmesh->_iCoord, edge_triangs, pt_edges))
 	{
 		return;
 	}
 	if (simplify_border)
 	{
-		if (!SimplifyBorder(flag_img, ext_width, ext_height, pts, _currentSubmesh->_tris, edge_triangs, pt_edges))
+		if (!SimplifyBorder(flag_img, ext_width, ext_height, pts, _currentSubmesh->_iCoord, edge_triangs, pt_edges))
 		{
 			 return;
 		}
 	}
 	// Convert to Delaunay triangulation
-	if (!MakeDelaunayTriangles(_currentSubmesh->_tris, pts, edge_triangs, pt_edges))
+	if (!MakeDelaunayTriangles(_currentSubmesh->_iCoord, pts, edge_triangs, pt_edges))
 	{
 		return;
 	}
@@ -1795,13 +1798,15 @@ TopoTri::TopoTri
 	GetNormals(point_img,flag_img,ext_width,ext_height,pts,norms);
 
 	// Convert vertices to 3-D coordinates
-	_vertex.clear();
+	_coord.clear();
 	int i_point(0);
 	for (auto &pt: pts)
 	{
 		pnt3 P(pt.first,ext_height - 1 - pt.second,point_img[(pt.first) + ext_width * (pt.second)]);
 		pnt2 Ptex(P.x()/ext_width,1.-P.y()/ext_height);
-		_vertex.emplace_back(P,norms[i_point],Ptex);
+		_coord.emplace_back(P);
+		_normal.emplace_back(norms[i_point]);
+		_tex.emplace_back(Ptex);
 		i_point++;
 	}
    
@@ -1810,10 +1815,10 @@ TopoTri::TopoTri
 	// make right-handed
 	for (uint32_t i_triang=0;i_triang<_currentSubmesh->numTriang();++i_triang)
 	{
-		auto &index=_currentSubmesh->_tris[i_triang];
-		pnt3 &A=std::get<0>(_vertex[index._i]);
-		pnt3 &B=std::get<0>(_vertex[index._j]);
-		pnt3 &C=std::get<0>(_vertex[index._k]);
+		auto index=_currentSubmesh->_iCoord[i_triang];
+		pnt3 &A=_coord[index._i];
+		pnt3 &B=_coord[index._j];
+		pnt3 &C=_coord[index._k];
 
 		if((B-A).cross(C-A).z()<0.)
 		{
