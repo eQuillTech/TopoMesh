@@ -123,7 +123,8 @@ public:
 			Submesh* _submesh;
 			
 			inline static const double kExpand = 1.5;
-			inline static double minDiag = 1.; // resolution
+			inline static const double minDiag = 1.; // resolution
+			inline static const std::size_t minTris = 8;
 			
 			Zone(Range range, Submesh* submesh):_range(range), _submesh(submesh){}
 			~Zone();

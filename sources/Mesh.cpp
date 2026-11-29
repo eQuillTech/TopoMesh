@@ -443,7 +443,6 @@ void Mesh::buildZones()
 
 void Mesh::Submesh::Zone::build(const std::vector<int>& iTris)
 {
-	const std::size_t minTris = 12;
 	vtr3 subDiag = _range.diag()/2;
 	if ((iTris.size() <= minTris) || (subDiag.len() < Zone::minDiag)) // preset resolution
 	{
