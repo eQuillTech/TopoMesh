@@ -249,11 +249,20 @@ double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 // Determine sign +/-1 for crossings, +/-0.5 for edges, or 0 if none (colinear is set if ray hits a vertex)
 double Mesh::crossings(const pnt3 &P, const pnt3 &Q, const TriData &t, bool &colinear)
 {
+	return crossingsDir(P, Q - P, t, colinear);
+}
+
+double Mesh::crossings(const Ray &ray, const TriData &t, bool &colinear)
+{
+	return crossingsDir(ray.P, ray.d, t, colinear);
+}
+
+double Mesh::crossingsDir(const pnt3 &P, const vtr3 &d, const TriData &t, bool &colinear)
+{
 		colinear = false;
 		const pnt3 (&pt)[3] = t.p;
 	
 		// check if in forward direction (sign test, no division)
-		vtr3 d = Q - P;
 		double num = t.g - t.n.dot(P - pnt3::origin);
 		double den = t.n.dot(d);
 		if (den == 0.)
@@ -327,7 +336,7 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 		colinear = false;
 		if (_zone) // use BVH
 		{
-			nCrossings = _zone->crossings(P, Q, colinear);
+			nCrossings = _zone->crossings(Ray(P, Q), colinear);
 		}
 		else
 		{
@@ -382,38 +391,41 @@ void Mesh::Submesh::Zone::checkTris(std::vector<TriData>& tris)
 // Count ray crossings
 double Mesh::Submesh::Zone::crossings(pnt3 P, pnt3 Q, bool &colinear)
 {
-	double s = 0;
-	vtr3 d = Q - P;
-	auto C = _range.min() - (kExpand - 1.)/2.*_range.diag();
-	const auto diag = kExpand*_range.diag();
-	const double tol = diag.len()/1.e6;
-	double tLim[2] = {0, std::numeric_limits<double>::infinity()};
+	return crossings(Ray(P, Q), colinear);
+}
+
+double Mesh::Submesh::Zone::crossings(const Ray &ray, bool &colinear)
+{
+	// slab test against the loose box, using the precomputed inverse direction
+	double t0 = 0., t1 = std::numeric_limits<double>::infinity();
 	for (int i = 0; i < 3; ++i)
 	{
-		double x[2] = {C(i), C(i) + diag(i)};
-		if (std::abs(d(i)) < tol) // parallel
+		const double Pi = ray.P(i);
+		if (ray.parallel[i])
 		{
-			if (P(i) < x[0] || P(i) > x[1]) { return 0; } // outside
+			if (Pi < _boxMin(i) || Pi > _boxMax(i)) return 0; // outside slab
 			continue;
 		}
-		double t[2] = {(x[0] - P(i))/d(i), (x[1] - P(i))/d(i)};
-		if (t[0] > t[1]) std::swap(t[0], t[1]);
-		tLim[0] = std::max(tLim[0], t[0]);
-		tLim[1] = std::min(tLim[1], t[1]);
-		if (tLim[0] > tLim[1]) { return 0; } // misses box
+		double ta = (_boxMin(i) - Pi)*ray.invD[i];
+		double tb = (_boxMax(i) - Pi)*ray.invD[i];
+		if (ta > tb) std::swap(ta, tb);
+		t0 = std::max(t0, ta);
+		t1 = std::min(t1, tb);
+		if (t0 > t1) return 0; // misses box
 	}
 
 	// Ray penetrates box; check triangles
+	double s = 0;
 	const TriData* td = _submesh->_triData.data();
 	for (std::size_t i = _begin; i < _end; ++i)
 	{
-		s += Mesh::crossings(P, Q, td[i], colinear);
+		s += Mesh::crossings(ray, td[i], colinear);
 		if (colinear) return 0;
 	}
 
 	for (auto& sz: _subzones)
 	{
-		if (sz) s += sz->crossings(P, Q, colinear);
+		if (sz) s += sz->crossings(ray, colinear);
 		if (colinear) return 0;
 	}
 	return s;
