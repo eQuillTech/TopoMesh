@@ -433,7 +433,7 @@ void Mesh::Submesh::buildZones()
 // build octree for all submeshes
 void Mesh::buildZones()
 {
-	tol = _range.diag().len()/1.e6; // initialize tolerance
+	tol = _range.diag().len()/1.e12; // initialize tolerance
 	for (auto sm: _submesh)
 	{
 		sm.second->buildZones();

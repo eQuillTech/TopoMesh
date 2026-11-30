@@ -122,7 +122,7 @@ public:
 			Zone* _subzones[8]{};
 			Submesh* _submesh;
 			
-			inline static const double kExpand = 1.5;
+			inline static const double kExpand = 1.5; // fastest in tests
 			inline static const double minDiag = 1.; // resolution
 			inline static const std::size_t minTris = 8;
 			
@@ -160,7 +160,7 @@ public:
 	std::map<std::string,Submesh*> _submesh;
 	Submesh* _currentSubmesh;
 	
-	double tol = 1.e-12;
+	double tol = 1.e-12; // update for range
 	std::vector<pnt3> _coord{};
 	std::vector<vtr3> _normal{};
 	std::vector<pnt2> _tex{};
