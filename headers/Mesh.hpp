@@ -167,8 +167,9 @@ public:
 			void build(const std::vector<int>& tris);
 			void checkTris(std::vector<TriData>& tris); // copy triangle data into 
 			double crossings(pnt3 P);// top-level call
-			double crossings(pnt3 P, pnt3 Q, bool &colinear);
+			//double crossings(pnt3 P, pnt3 Q, bool &colinear);
 			double crossings(const Ray &ray, bool &colinear);
+			
 		} *_zone;
 		
 	private:
@@ -193,7 +194,7 @@ public:
 		const bool isIn(const pnt3 &P);
 		
 		double crossings(const pnt3 &P);
-		double crossings(const pnt3 &P, pnt3 Q, bool &colinear);
+		double crossings(const Ray& ray, bool &colinear);
 	};
 	
 	std::map<std::string,Submesh*> _submesh;
@@ -229,10 +230,10 @@ public:
 	double size(std::size_t iDim){return _range.max()(iDim)-_range.min()(iDim);}
 	
 	TriData makeTriData(const TriIndex &t) const;
-	double crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear);
-	static double crossings(const pnt3 &P, const pnt3 &Q, const TriData &t, bool &colinear);
+	double crossings(const Ray &ray, TriIndex t, bool &colinear);
+	//static double crossings(const pnt3 &P, const pnt3 &Q, const TriData &t, bool &colinear);
 	static double crossings(const Ray &ray, const TriData &t, bool &colinear);
-	static double crossingsDir(const pnt3 &P, const vtr3 &d, const TriData &t, bool &colinear); // core test
+	static double crossings(const pnt3 &P, const vtr3 &d, const TriData &t, bool &colinear); // core test
 
 	const bool isIn(const pnt3 &P);
 	const bool isIn(const pnt3 &P, const std::vector<std::string>& submeshNames);

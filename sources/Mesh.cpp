@@ -241,23 +241,18 @@ Mesh::TriData Mesh::makeTriData(const TriIndex &t) const
 	return td;
 }
 
-double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
+double Mesh::crossings(const Ray& ray, TriIndex t, bool &colinear)
 {
-	return crossings(P, Q, makeTriData(t), colinear);
+	return crossings(ray, makeTriData(t), colinear);
 }
 
 // Determine sign +/-1 for crossings, +/-0.5 for edges, or 0 if none (colinear is set if ray hits a vertex)
-double Mesh::crossings(const pnt3 &P, const pnt3 &Q, const TriData &t, bool &colinear)
-{
-	return crossingsDir(P, Q - P, t, colinear);
-}
-
 double Mesh::crossings(const Ray &ray, const TriData &t, bool &colinear)
 {
-	return crossingsDir(ray.P, ray.d, t, colinear);
+	return crossings(ray.P, ray.d, t, colinear);
 }
 
-double Mesh::crossingsDir(const pnt3 &P, const vtr3 &d, const TriData &t, bool &colinear)
+double Mesh::crossings(const pnt3 &P, const vtr3 &d, const TriData &t, bool &colinear)
 {
 		colinear = false;
 		const pnt3 (&pt)[3] = t.p;
@@ -333,17 +328,18 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 		pnt3 Q = p[0] + u*(p[1] - p[0]) + v*(p[2] - p[0]); // random point in triangle
 		if((Q - P).len() < _mesh->tol) continue;
 	
+		Ray ray(P, Q);
 		colinear = false;
 		if (_zone) // use BVH
 		{
-			nCrossings = _zone->crossings(Ray(P, Q), colinear);
+			nCrossings = _zone->crossings(ray, colinear);
 		}
 		else
 		{
 			nCrossings = 0.;
 			for (auto& tri: _iCoord)
 			{
-				nCrossings += _mesh->crossings(P, Q, tri, colinear);
+				nCrossings += _mesh->crossings(ray, tri, colinear);
 				if (colinear) break;
 			}
 		}
@@ -353,13 +349,13 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 }
 
 // Count ray crossings
-double Mesh::Submesh::crossings(const pnt3 &P, pnt3 Q, bool &colinear)
+double Mesh::Submesh::crossings(const Ray& ray, bool &colinear)
 {
 	double nCrossings = 0; // initialize
 
 	for (auto& tri: _iCoord )
 	{
-		nCrossings += _mesh->crossings(P, Q, tri, colinear);
+		nCrossings += _mesh->crossings(ray, tri, colinear);
 		if (colinear) return 0;
 	}
 	return nCrossings;
@@ -389,11 +385,6 @@ void Mesh::Submesh::Zone::checkTris(std::vector<TriData>& tris)
 }
 
 // Count ray crossings
-double Mesh::Submesh::Zone::crossings(pnt3 P, pnt3 Q, bool &colinear)
-{
-	return crossings(Ray(P, Q), colinear);
-}
-
 double Mesh::Submesh::Zone::crossings(const Ray &ray, bool &colinear)
 {
 	// slab test against the loose box, using the precomputed inverse direction
