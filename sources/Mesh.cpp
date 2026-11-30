@@ -246,13 +246,13 @@ double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 	return crossings(P, Q, makeTriData(t), colinear);
 }
 
-// Determine sign +/-1 for crossings, +/-0.5 for edges, or 0 if none (colinear is set if ray hits a vertex/edge ambiguously)
+// Determine sign +/-1 for crossings, +/-0.5 for edges, or 0 if none (colinear is set if ray hits a vertex)
 double Mesh::crossings(const pnt3 &P, const pnt3 &Q, const TriData &t, bool &colinear)
 {
 		colinear = false;
 		const pnt3 (&pt)[3] = t.p;
 	
-		// check if in forward direction (sign test, no division); den == 0 mimics f = num/0
+		// check if in forward direction (sign test, no division)
 		vtr3 d = Q - P;
 		double num = t.g - t.n.dot(P - pnt3::origin);
 		double den = t.n.dot(d);
