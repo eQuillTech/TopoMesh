@@ -239,9 +239,15 @@ double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 		{
 			pt[i] = _coord[t._p[i]];
 		}
-		vtr3 vt[3] = {P - pt[0], P - pt[1], P - pt[2]};
+	
+		// check if in forward direction
+		vtr3 n = (pt[1] - pt[0]).cross(pt[2] - pt[0]);
+		double g = n.dot(pt[2] - pnt3::origin);
+		double f = (g - n.dot(P - pnt3::origin))/n.dot(d);
+		if (f <= 0.) return 0.; // opposite ray
 	
 		// get signed volumes
+		vtr3 vt[3] = {P - pt[0], P - pt[1], P - pt[2]};
 		double sv[3] = {
 			d.dot(vt[1].cross(vt[2])),
 			d.dot(vt[2].cross(vt[0])),
@@ -263,12 +269,6 @@ double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 			return 0.; //outside
 		}
 	
-		// check if in forward direction
-		vtr3 n = (pt[1] - pt[0]).cross(pt[2] - pt[0]);
-		vtr3 rc = pt[2] - pnt3::origin;
-		double g = n.dot(rc);
-		double f = (g - n.dot(P - pnt3::origin))/n.dot(d);
-		if (f <= 0.) return 0.; // opposite ray
 				
 		if (nInter > 1)
 		{

@@ -144,6 +144,18 @@ TEST(TopoMeshTest, is_in_torus_BVH)
 		EXPECT_EQ(mesh.isIn(P) || boundary, expRes) << P << "," << ringP << "," << dr;
 	}
 }
+TEST(TopoMeshTest, is_in_torus_build_speed)
+{
+	Mesh mesh;
+	ASSERT_TRUE(mesh.read(sTorus));
+	
+	// compare speed w/o BVH
+	auto& Ps = torusPoints(mesh._range);
+	for (int i = 0; i < nSpeedIters; ++i)
+		for (auto& P: Ps)
+			mesh.isIn(P);
+	mesh.buildZones(); // build
+}
 
 TEST(TopoMeshTest, is_in_torus_speed)
 {
@@ -155,19 +167,6 @@ TEST(TopoMeshTest, is_in_torus_speed)
 	for (int i = 0; i < nSpeedIters; ++i)
 		for (auto& P: Ps)
 			mesh.isIn(P);
-}
-
-TEST(TopoMeshTest, is_in_torus_build_speed)
-{
-	Mesh mesh;
-	ASSERT_TRUE(mesh.read(sTorus));
-	
-	// iterate to compare speed w/o BVH
-	auto& Ps = torusPoints(mesh._range);
-	for (int i = 0; i < nSpeedIters; ++i)
-		for (auto& P: Ps)
-			mesh.isIn(P);
-	mesh.buildZones();
 }
 
 TEST(TopoMeshTest, is_in_torus_BVH_speed)
