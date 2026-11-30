@@ -232,7 +232,6 @@ void Mesh::findRange()
 double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 {
 		colinear = false;
-		vtr3 d = Q - P;
 		
 		pnt3 pt[3];
 		for(int i=0;i<3;++i)
@@ -243,6 +242,7 @@ double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 		// check if in forward direction
 		vtr3 n = (pt[1] - pt[0]).cross(pt[2] - pt[0]);
 		double g = n.dot(pt[2] - pnt3::origin);
+		vtr3 d = Q - P;
 		double f = (g - n.dot(P - pnt3::origin))/n.dot(d);
 		if (f <= 0.) return 0.; // opposite ray
 	
@@ -296,7 +296,7 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 	if(numTriang() == 0) return 0;
 	
 	const int maxAttempts = 5000;
-	double tol = _mesh->_range.diag().len()/1.e6;
+
 	// find ray point Q
 	bool colinear = false;
 	for (int attempt = 0; attempt < maxAttempts; ++attempt)
@@ -307,7 +307,7 @@ double Mesh::Submesh::crossings(const pnt3 &P)
 		double u = mth::random(), v = mth::random();
 		if (u + v > 1.) { u = 1. - u; v = 1. - v;}
 		pnt3 Q = p[0] + u*(p[1] - p[0]) + v*(p[2] - p[0]); // random point in triangle
-		if((Q - P).len() < tol) continue;
+		if((Q - P).len() < _mesh->tol) continue;
 	
 		colinear = false;
 		if (_zone) // use BVH
@@ -420,10 +420,9 @@ const bool Mesh::isIn(const pnt3 &P, const std::vector<std::string>& submeshName
 void Mesh::Submesh::buildZones()
 {
 	vtr3 diag = _mesh->_range.diag();
-	double tol = diag.len()/1.e6;
 	for (int i: {0, 1, 2})
 	{
-		if (_mesh->_range.diag()(i) < tol) return; // TODO: quadtree
+		if (_mesh->_range.diag()(i) < _mesh->tol) return; // TODO: quadtree
 	}
 	_zone = new Submesh::Zone(_mesh->_range, this);
 	auto iTris = std::vector<int>(_iCoord.size());
@@ -434,6 +433,7 @@ void Mesh::Submesh::buildZones()
 // build octree for all submeshes
 void Mesh::buildZones()
 {
+	tol = _range.diag().len()/1.e6; // initialize tolerance
 	for (auto sm: _submesh)
 	{
 		sm.second->buildZones();

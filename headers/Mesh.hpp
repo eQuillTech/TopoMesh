@@ -160,6 +160,7 @@ public:
 	std::map<std::string,Submesh*> _submesh;
 	Submesh* _currentSubmesh;
 	
+	double tol = 1.e-12;
 	std::vector<pnt3> _coord{};
 	std::vector<vtr3> _normal{};
 	std::vector<pnt2> _tex{};
