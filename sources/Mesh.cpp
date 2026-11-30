@@ -229,22 +229,38 @@ void Mesh::findRange()
 
 
 // Determine sign +/-1 for crossings, +/-0.5 for edges, or if colinear
+Mesh::TriData Mesh::makeTriData(const TriIndex &t) const
+{
+	TriData td;
+	for(int i=0;i<3;++i)
+	{
+		td.p[i] = _coord[t._p[i]];
+	}
+	td.n = (td.p[1] - td.p[0]).cross(td.p[2] - td.p[0]);
+	td.g = td.n.dot(td.p[2] - pnt3::origin);
+	return td;
+}
+
 double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 {
+	return crossings(P, Q, makeTriData(t), colinear);
+}
+
+// Determine sign +/-1 for crossings, +/-0.5 for edges, or 0 if none (colinear is set if ray hits a vertex/edge ambiguously)
+double Mesh::crossings(const pnt3 &P, const pnt3 &Q, const TriData &t, bool &colinear)
+{
 		colinear = false;
-		
-		pnt3 pt[3];
-		for(int i=0;i<3;++i)
-		{
-			pt[i] = _coord[t._p[i]];
-		}
+		const pnt3 (&pt)[3] = t.p;
 	
-		// check if in forward direction
-		vtr3 n = (pt[1] - pt[0]).cross(pt[2] - pt[0]);
-		double g = n.dot(pt[2] - pnt3::origin);
+		// check if in forward direction (sign test, no division); den == 0 mimics f = num/0
 		vtr3 d = Q - P;
-		double f = (g - n.dot(P - pnt3::origin))/n.dot(d);
-		if (f <= 0.) return 0.; // opposite ray
+		double num = t.g - t.n.dot(P - pnt3::origin);
+		double den = t.n.dot(d);
+		if (den == 0.)
+		{
+			if (num < 0.) return 0.;
+		}
+		else if (num*den <= 0.) return 0.; // opposite ray
 	
 		// get signed volumes
 		vtr3 vt[3] = {P - pt[0], P - pt[1], P - pt[2]};
@@ -268,7 +284,6 @@ double Mesh::crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear)
 		{
 			return 0.; //outside
 		}
-	
 				
 		if (nInter > 1)
 		{
@@ -349,6 +364,21 @@ Mesh::Submesh::Zone::~Zone()
 	}
 }
 
+// Copy this zone's triangles (then its subzones') into contiguous storage
+void Mesh::Submesh::Zone::checkTris(std::vector<TriData>& tris)
+{
+	_begin = tris.size();
+	for (int iTri: _iTris)
+	{
+		tris.push_back(_submesh->_mesh->makeTriData(_submesh->_iCoord[iTri]));
+	}
+	_end = tris.size();
+	for (auto& sz: _subzones)
+	{
+		if (sz) sz->checkTris(tris);
+	}
+}
+
 // Count ray crossings
 double Mesh::Submesh::Zone::crossings(pnt3 P, pnt3 Q, bool &colinear)
 {
@@ -374,9 +404,10 @@ double Mesh::Submesh::Zone::crossings(pnt3 P, pnt3 Q, bool &colinear)
 	}
 
 	// Ray penetrates box; check triangles
-	for (int iTri: _iTris)
+	const TriData* td = _submesh->_triData.data();
+	for (std::size_t i = _begin; i < _end; ++i)
 	{
-		s += _submesh->_mesh->crossings(P, Q, _submesh->_iCoord[iTri], colinear);
+		s += Mesh::crossings(P, Q, td[i], colinear);
 		if (colinear) return 0;
 	}
 
@@ -428,6 +459,9 @@ void Mesh::Submesh::buildZones()
 	auto iTris = std::vector<int>(_iCoord.size());
 	std::iota(iTris.begin(), iTris.end(), 0);
 	_zone->build(iTris);
+	_triData.clear();
+	_triData.reserve(_iCoord.size());
+	_zone->checkTris(_triData);
 }
 
 // build octree for all submeshes

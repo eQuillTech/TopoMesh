@@ -112,6 +112,14 @@ public:
 		}
 	} _range;
 	
+	// Per-triangle constants for the ray test: vertex positions, plane normal n and offset g (n.x = g)
+	struct TriData
+	{
+		pnt3 p[3];
+		vtr3 n;
+		double g;
+	};
+
 	struct Submesh
 	{
 	public:
@@ -119,6 +127,7 @@ public:
 		{
 			Range _range;
 			std::vector<int> _iTris{}; // indices of enclosed triangles
+			std::size_t _begin = 0, _end = 0; // this zone's triangles in Submesh::_triData
 			Zone* _subzones[8]{};
 			Submesh* _submesh;
 			
@@ -129,6 +138,7 @@ public:
 			Zone(Range range, Submesh* submesh):_range(range), _submesh(submesh){}
 			~Zone();
 			void build(const std::vector<int>& tris);
+			void checkTris(std::vector<TriData>& tris); // copy triangle data into 
 			double crossings(pnt3 P);// top-level call
 			double crossings(pnt3 P, pnt3 Q, bool &colinear);
 		} *_zone;
@@ -140,6 +150,7 @@ public:
 		TriIndexVector _iCoord{};
 		TriIndexVector _iNormal{};
 		TriIndexVector _iTex{};
+		std::vector<TriData> _triData{}; // contiguous, in zone order (valid after buildZones)
 
 		atr3 _T;
 
@@ -189,7 +200,9 @@ public:
 	pnt3 center(){return _range.min()+0.5*(_range.max()-_range.min());}
 	double size(std::size_t iDim){return _range.max()(iDim)-_range.min()(iDim);}
 	
+	TriData makeTriData(const TriIndex &t) const;
 	double crossings(pnt3 P, pnt3 Q, TriIndex t, bool &colinear);
+	static double crossings(const pnt3 &P, const pnt3 &Q, const TriData &t, bool &colinear);
 
 	const bool isIn(const pnt3 &P);
 	const bool isIn(const pnt3 &P, const std::vector<std::string>& submeshNames);
