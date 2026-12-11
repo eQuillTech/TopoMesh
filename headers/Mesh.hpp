@@ -151,7 +151,7 @@ public:
 			pnt3 _boxMin, _boxMax; // loose box used for ray culling
 			std::vector<int> _iTris{}; // indices of enclosed triangles
 			std::size_t _begin = 0, _end = 0; // this zone's triangles in Submesh::_triData
-			std::unique_ptr<Zone> _subzones[8]{}; // owned; null if empty
+			std::unique_ptr<Zone> _subzones[8]{}; // null if empty
 			Submesh* _submesh;
 			
 			inline static const double kExpand = 1.5; // seems fastest
