@@ -51,8 +51,7 @@ Mesh::Mesh()
 	_normal = { vtr3::Z, vtr3::Z, vtr3::Z, vtr3::Z };
 	_tex = { pnt2(0.,1.), pnt2(1.,1.), pnt2(1.,0.), pnt2(0.,0.) };
 
-	_currentSubmesh=new Submesh(this);
-	_submesh["empty"]=_currentSubmesh;
+	_currentSubmesh=(_submesh["empty"]=std::make_unique<Submesh>(this)).get();
 	_currentSubmesh->_iCoord = { {0,1,2}, {0,2,3} };
 	_currentSubmesh->_iNormal = { {0,1,2}, {0,2,3} };
 	_currentSubmesh->_iTex = { {0,1,2}, {0,2,3} };
@@ -66,8 +65,6 @@ Mesh::~Mesh()
 //
 void Mesh::clear()
 {
-	for(auto &[key, submesh]:_submesh)
-		delete submesh;
 	_submesh.clear();
 	_currentSubmesh=nullptr;
 	
@@ -97,9 +94,9 @@ bool Mesh::read(const std::string &sPath)
 		auto it=_submesh.find(name);
 		if(it==_submesh.end())
 		{
-			it=_submesh.emplace(name,new Submesh(this)).first;
+			it=_submesh.emplace(name,std::make_unique<Submesh>(this)).first;
 		}
-		_currentSubmesh=it->second;
+		_currentSubmesh=it->second.get();
 	};
 
 	std::string line;
@@ -464,7 +461,7 @@ void Mesh::Submesh::buildZones()
 void Mesh::buildZones()
 {
 	tol = _range.diag().len()/1.e12; // initialize tolerance
-	for (auto sm: _submesh)
+	for (auto& sm: _submesh)
 	{
 		sm.second->buildZones();
 	}

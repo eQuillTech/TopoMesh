@@ -191,8 +191,8 @@ public:
 		double crossings(const Ray& ray, bool &colinear);
 	};
 	
-	std::map<std::string,Submesh*> _submesh;
-	Submesh* _currentSubmesh;
+	std::map<std::string,std::unique_ptr<Submesh>> _submesh; // owned
+	Submesh* _currentSubmesh = nullptr; // non-owning; points into _submesh
 	
 	double tol = 1.e-12; // update for range
 	std::vector<pnt3> _coord{};

@@ -76,7 +76,7 @@
 	std::size_t i=0;
 	for(auto& pair:topoTri->_submesh)
 	{
-		auto submesh=pair.second;
+		auto& submesh=pair.second;
 		std::cout<<"submesh "<<i<<", triangles: "<<submesh->_tris.size()<<"\n";
 		++i;
 	}

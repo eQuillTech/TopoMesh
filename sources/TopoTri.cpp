@@ -1762,8 +1762,7 @@ TopoTri::TopoTri
 	// Create row triangulation and collect elements
 
 	_submesh.clear();
-	_currentSubmesh=new Submesh(this);
-	_submesh["topo"]=_currentSubmesh;
+	_currentSubmesh=(_submesh["topo"]=std::make_unique<Submesh>(this)).get();
 
 	_currentSubmesh->_iCoord.clear();
 	_currentSubmesh->_iNormal.clear();
