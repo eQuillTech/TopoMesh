@@ -1814,7 +1814,7 @@ TopoTri::TopoTri
 	// make right-handed
 	for (uint32_t i_triang=0;i_triang<_currentSubmesh->numTriang();++i_triang)
 	{
-		auto index=_currentSubmesh->_iCoord[i_triang];
+		auto& index=_currentSubmesh->_iCoord[i_triang];
 		pnt3 &A=_coord[index._i];
 		pnt3 &B=_coord[index._j];
 		pnt3 &C=_coord[index._k];
