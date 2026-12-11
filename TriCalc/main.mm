@@ -9,7 +9,7 @@
 #import "TriCalc.h"
 
 NSString *imageName=@"topo.tif";
-NSString *fileName=@"mars.obj";
+NSString *fileName=@"topo.obj";
 	
 int main(int argc, const char * argv[]) {
 	NSString *folder=[NSString stringWithFormat:@"%@/%@",NSHomeDirectory(),@"TopoData"];

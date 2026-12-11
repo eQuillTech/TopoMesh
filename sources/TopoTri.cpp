@@ -1638,10 +1638,10 @@ static void GetNormals
 		double S00(0.),S01(0.),S02(0.);
 		double S10(0.),S11(0.);
 		double S20(0.);
-		std::size_t iPos=pt.first + (ext_width-1)*pt.second;
+		std::size_t iPos=pt.first + ext_width*pt.second;
 		for (long diY= -1; diY <= 1; diY++)
 		{
-			if ((iY+diY>=0) && (iY < ext_height))
+			if ((iY+diY>=0) && (iY+diY < ext_height))
 			{
 				for (long diX = -1; diX <= 1; diX++)
 				{
@@ -1671,7 +1671,7 @@ static void GetNormals
 		if(S.det()!=0.)
 		{
 			arr::dbl1 C=S.inv()*F;
-			nV=vtr3(-C(1),-C(2),1);
+			nV=vtr3(-C(1),C(2),1); // image rows run opposite to mesh y
 			nV=nV.norm();
 		}
 		norms.push_back(nV);
@@ -1798,6 +1798,8 @@ TopoTri::TopoTri
 
 	// Convert vertices to 3-D coordinates
 	_coord.clear();
+	_normal.clear(); // drop the placeholder quad made by Mesh()
+	_tex.clear();
 	int i_point(0);
 	for (auto &pt: pts)
 	{
