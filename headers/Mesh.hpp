@@ -154,24 +154,18 @@ public:
 			std::unique_ptr<Zone> _subzones[8]{}; // owned; null if empty
 			Submesh* _submesh;
 			
-			inline static const double kExpand = 1.5; // fastest in tests
+			inline static const double kExpand = 1.5; // seems fastest
 			inline static const double minDiag = 1.; // resolution
 			inline static const std::size_t minTris = 8;
 			
-			Zone(Range range, Submesh* submesh):_range(range), _submesh(submesh)
-			{
-				const vtr3 diag = _range.diag();
-				_boxMin = _range.min() - (kExpand - 1.)/2.*diag;
-				_boxMax = _boxMin + kExpand*diag;
-			}
+			Zone(Range range, Submesh* submesh);
 			void build(const std::vector<int>& tris);
-			void checkTris(std::vector<TriData>& tris); // copy triangle data into 
+			void collectTris(std::vector<TriData>& tris); // copy triangle data
 			double crossings(pnt3 P);// top-level call
-			//double crossings(pnt3 P, pnt3 Q, bool &colinear);
 			double crossings(const Ray &ray, bool &colinear);
 			
 		};
-		std::unique_ptr<Zone> _zone; // owned; null until buildZones
+		std::unique_ptr<Zone> _zone; // null until buildZones
 		
 	private:
 		Mesh* _mesh;

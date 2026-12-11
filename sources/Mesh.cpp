@@ -355,8 +355,8 @@ double Mesh::Submesh::crossings(const Ray& ray, bool &colinear)
 	return nCrossings;
 }
 
-// Copy this zone's triangles (then its subzones') into contiguous storage
-void Mesh::Submesh::Zone::checkTris(std::vector<TriData>& tris)
+// Collect triangles into contiguous storage
+void Mesh::Submesh::Zone::collectTris(std::vector<TriData>& tris)
 {
 	_begin = tris.size();
 	for (int iTri: _iTris)
@@ -366,7 +366,7 @@ void Mesh::Submesh::Zone::checkTris(std::vector<TriData>& tris)
 	_end = tris.size();
 	for (auto& sz: _subzones)
 	{
-		if (sz) sz->checkTris(tris);
+		if (sz) sz->collectTris(tris);
 	}
 }
 
@@ -436,6 +436,13 @@ const bool Mesh::isIn(const pnt3 &P, const std::vector<std::string>& submeshName
 	return nCrossings != 0.;
 }
 
+Mesh::Submesh::Zone::Zone(Range range, Submesh* submesh):_range(range), _submesh(submesh)
+{
+	const vtr3 diag = _range.diag();
+	_boxMin = _range.min() - (kExpand - 1.)/2.*diag;
+	_boxMax = _boxMin + kExpand*diag;
+}
+
 // build octree for a submesh
 void Mesh::Submesh::buildZones()
 {
@@ -450,7 +457,7 @@ void Mesh::Submesh::buildZones()
 	_zone->build(iTris);
 	_triData.clear();
 	_triData.reserve(_iCoord.size());
-	_zone->checkTris(_triData);
+	_zone->collectTris(_triData);
 }
 
 // build octree for all submeshes
