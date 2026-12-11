@@ -72,12 +72,12 @@
 	//T*=atr3(D,vtr3::zero);
 	*topoTri*=T;
 	
-	std::cout<<"vertices: "<<topoTri->_vertex.size()<<"\n";
+	std::cout<<"vertices: "<<topoTri->_coord.size()<<"\n";
 	std::size_t i=0;
 	for(auto& pair:topoTri->_submesh)
 	{
 		auto& submesh=pair.second;
-		std::cout<<"submesh "<<i<<", triangles: "<<submesh->_tris.size()<<"\n";
+		std::cout<<"submesh "<<i<<", triangles: "<<submesh->_iCoord.size()<<"\n";
 		++i;
 	}
 
@@ -98,21 +98,21 @@
 	else
   	NSLog(@"File not found");
 
-	size_t nVertices=topoTri->_vertex.size();
+	size_t nVertices=topoTri->_coord.size();
 	NSMutableData *data=[NSMutableData dataWithBytes: &nVertices length: sizeof(size_t)];
-	for(auto &vertex:topoTri->_vertex)
+	for(std::size_t iV=0;iV<nVertices;++iV)
 	{
-		pnt3 &P=std::get<0>(vertex);
+		pnt3 &P=topoTri->_coord[iV];
 		[data appendData: [NSMutableData dataWithBytes: &P(0) length: sizeof(double)]];
 		[data appendData: [NSMutableData dataWithBytes: &P(1) length: sizeof(double)]];
 		[data appendData: [NSMutableData dataWithBytes: &P(2) length: sizeof(double)]];
 
-		vtr3 &nV=std::get<1>(vertex);
+		vtr3 &nV=topoTri->_normal[iV];
 		[data appendData: [NSMutableData dataWithBytes: &nV(0) length: sizeof(double)]];
 		[data appendData: [NSMutableData dataWithBytes: &nV(1) length: sizeof(double)]];
 		[data appendData: [NSMutableData dataWithBytes: &nV(2) length: sizeof(double)]];
 	
-		pnt2 &Ptex=std::get<2>(vertex);
+		pnt2 &Ptex=topoTri->_tex[iV];
 		[data appendData: [NSMutableData dataWithBytes: &Ptex(0) length: sizeof(double)]];
 		[data appendData: [NSMutableData dataWithBytes: &Ptex(1) length: sizeof(double)]];
 	}
@@ -127,7 +127,7 @@
 		[data appendData: [NSMutableData dataWithBytes: &nTriangs length: sizeof(size_t)]];
 		std::cout<<"submesh: "<<key<<", triangles: "<<nTriangs<<"\n";
 		
-		for(auto &index:submesh->_tris)
+		for(auto &index:submesh->_iCoord)
 		{
 			[data appendData: [NSMutableData dataWithBytes: &index._p[0] length: sizeof(long)]];
 			[data appendData: [NSMutableData dataWithBytes: &index._p[1] length: sizeof(long)]];
@@ -157,25 +157,22 @@
 	else
         NSLog (@"File not found");
 
-	size_t nVertices=topoTri->_vertex.size();
+	size_t nVertices=topoTri->_coord.size();
 	NSMutableData *data=[NSMutableData dataWithBytes: &nVertices length: sizeof(size_t)];
 	std::ofstream oss([filePath UTF8String]);
 	if(oss.is_open())
 	{
 		oss<< std::fixed << std::setprecision(4);
-		for(auto &vertex:topoTri->_vertex)
+		for(auto &P:topoTri->_coord)
 		{
-			pnt3 &P=std::get<0>(vertex);
 			oss<< "v "<<P(0)<<" "<<P(1)<<" "<<P(2)<<"\n";
 		}
-		for(auto &vertex:topoTri->_vertex)
+		for(auto &nV:topoTri->_normal)
 		{
-			vtr3 &nV=std::get<1>(vertex);
 			oss<< "vn "<<nV(0)<<" "<<nV(1)<<" "<<nV(2)<<"\n";
 		}
-		for(auto &vertex:topoTri->_vertex)
+		for(auto &Ptex:topoTri->_tex)
 		{
-			pnt2 &Ptex=std::get<2>(vertex);
 			oss<< "vt "<<Ptex(0)<<" "<<Ptex(1)<<"\n";
 		}
 		for(auto &[key,submesh]:topoTri->_submesh)
@@ -188,7 +185,7 @@
 			size_t nTriangs=submesh->numTriang();
 			[data appendData: [NSMutableData dataWithBytes: &nTriangs length: sizeof(size_t)]];
 				
-			for(auto &index:submesh->_tris)
+			for(auto &index:submesh->_iCoord)
 			{
 				auto p0=index._p[0]+1;
 				oss<< "f "<<p0<<"/"<<p0<<"/"<<p0;
