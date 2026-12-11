@@ -185,16 +185,18 @@
 			size_t nTriangs=submesh->numTriang();
 			[data appendData: [NSMutableData dataWithBytes: &nTriangs length: sizeof(size_t)]];
 				
-			for(auto &index:submesh->_iCoord)
+			// face corners: v, v/vt, v//vn or v/vt/vn, depending on what the submesh has
+			const bool hasN=submesh->hasNormals(), hasT=submesh->hasTex();
+			for(std::size_t iTri=0;iTri<submesh->_iCoord.size();++iTri)
 			{
-				auto p0=index._p[0]+1;
-				oss<< "f "<<p0<<"/"<<p0<<"/"<<p0;
-				
-				auto p1=index._p[1]+1;
-				oss<< " "<<p1<<"/"<<p1<<"/"<<p1;
-		
-				auto p2=index._p[2]+1;
-				oss<< " "<<p2<<"/"<<p2<<"/"<<p2<<"\n";
+				oss<< "f";
+				for(int k=0;k<3;++k)
+				{
+					oss<< " "<<submesh->_iCoord[iTri]._p[k]+1;
+					if(hasT) oss<< "/"<<submesh->_iTex[iTri]._p[k]+1;
+					if(hasN) oss<< (hasT?"/":"//")<<submesh->_iNormal[iTri]._p[k]+1;
+				}
+				oss<< "\n";
 			}
 		}
 		oss.close();

@@ -182,6 +182,15 @@ bool Mesh::read(const std::string &sPath)
 				default:
 					continue;
 			}
+
+			// enforce the Submesh invariant: normals/tex on all faces or none
+			const Submesh &sm=*_currentSubmesh;
+			if((!sm._iNormal.empty()&&sm._iNormal.size()!=sm._iCoord.size())
+				||(!sm._iTex.empty()&&sm._iTex.size()!=sm._iCoord.size()))
+			{
+				ok=false; // faces with and without normals/tex are mixed
+				break;
+			}
 		}
 	}
 

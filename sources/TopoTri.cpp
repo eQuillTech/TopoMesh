@@ -1824,6 +1824,10 @@ TopoTri::TopoTri
 			std::swap(index._j,index._k);
 		}
 	}
+
+	// normals and tex coordinates are parallel to the coordinates
+	_currentSubmesh->_iNormal=_currentSubmesh->_iCoord;
+	_currentSubmesh->_iTex=_currentSubmesh->_iCoord;
 	
  }
 

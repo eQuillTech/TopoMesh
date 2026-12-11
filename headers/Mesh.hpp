@@ -171,9 +171,14 @@ public:
 		Mesh* _mesh;
 		
 	public:
+		// Per-triangle indices into Mesh::_coord, _normal and _tex.
+		// Invariant: _iNormal and _iTex are each either empty (attribute absent)
+		// or exactly as long as _iCoord (entry k belongs to triangle k).
 		TriIndexVector _iCoord{};
 		TriIndexVector _iNormal{};
 		TriIndexVector _iTex{};
+		bool hasNormals() const { return !_iNormal.empty(); }
+		bool hasTex() const { return !_iTex.empty(); }
 		std::vector<TriData> _triData{}; // contiguous, in zone order (valid after buildZones)
 
 		atr3 _T;

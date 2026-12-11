@@ -2,6 +2,8 @@
 
 #include <random>
 #include <chrono>
+#include <fstream>
+#include <filesystem>
 
 #include "unit-test.hpp"
 
@@ -60,6 +62,38 @@ static const std::vector<pnt3>& torusPoints(const Mesh::Range& range)
 /*
  * TopoMesh tests
  */
+// Write a tiny .obj to the temp directory and read it back
+static bool readObjText(const std::string& text, Mesh& mesh)
+{
+	const auto path = std::filesystem::temp_directory_path() / "topomesh_test_tmp.obj";
+	{ std::ofstream(path) << text; }
+	const bool ok = mesh.read(path.string());
+	std::filesystem::remove(path);
+	return ok;
+}
+
+TEST(TopoMeshTest, read_index_invariant)
+{
+	const std::string verts = "v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 1\nvt 0 0\n";
+	Mesh full, bare, mixed;
+
+	ASSERT_TRUE(readObjText(verts + "f 1/1/1 2/1/1 3/1/1\nf 1/1/1 3/1/1 2/1/1\n", full));
+	auto& f = *full._submesh.begin()->second;
+	EXPECT_TRUE(f.hasNormals());
+	EXPECT_TRUE(f.hasTex());
+	EXPECT_EQ(f._iNormal.size(), f._iCoord.size());
+	EXPECT_EQ(f._iTex.size(), f._iCoord.size());
+
+	ASSERT_TRUE(readObjText(verts + "f 1 2 3\n", bare));
+	auto& b = *bare._submesh.begin()->second;
+	EXPECT_FALSE(b.hasNormals());
+	EXPECT_FALSE(b.hasTex());
+
+	// faces with and without normals/tex must be rejected
+	EXPECT_FALSE(readObjText(verts + "f 1/1/1 2/1/1 3/1/1\nf 1 2 3\n", mixed));
+	EXPECT_FALSE(readObjText(verts + "f 1 2 3\nf 1/1/1 2/1/1 3/1/1\n", mixed));
+}
+
 TEST(TopoMeshTest, is_in_box)
 {
 	Mesh mesh;
