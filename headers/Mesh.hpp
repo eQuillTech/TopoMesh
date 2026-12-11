@@ -9,6 +9,7 @@
 #include <list>
 #include <stack>
 #include <map>
+#include <memory>
 #include <string>
 #include <cmath>
 #include <limits>
@@ -150,7 +151,7 @@ public:
 			pnt3 _boxMin, _boxMax; // loose box used for ray culling
 			std::vector<int> _iTris{}; // indices of enclosed triangles
 			std::size_t _begin = 0, _end = 0; // this zone's triangles in Submesh::_triData
-			Zone* _subzones[8]{};
+			std::unique_ptr<Zone> _subzones[8]{}; // owned; null if empty
 			Submesh* _submesh;
 			
 			inline static const double kExpand = 1.5; // fastest in tests
@@ -163,14 +164,14 @@ public:
 				_boxMin = _range.min() - (kExpand - 1.)/2.*diag;
 				_boxMax = _boxMin + kExpand*diag;
 			}
-			~Zone();
 			void build(const std::vector<int>& tris);
 			void checkTris(std::vector<TriData>& tris); // copy triangle data into 
 			double crossings(pnt3 P);// top-level call
 			//double crossings(pnt3 P, pnt3 Q, bool &colinear);
 			double crossings(const Ray &ray, bool &colinear);
 			
-		} *_zone;
+		};
+		std::unique_ptr<Zone> _zone; // owned; null until buildZones
 		
 	private:
 		Mesh* _mesh;
@@ -184,7 +185,6 @@ public:
 		atr3 _T;
 
 		Submesh(Mesh* m) { _mesh = m; }
-		~Submesh();
 		std::size_t numTriang() const{return _iCoord.size();}
 
 		void operator*=(const atr3 &T);

@@ -302,12 +302,6 @@ double Mesh::crossings(const pnt3 &P, const vtr3 &d, const TriData &t, bool &col
 		return mth::sgn(sv[0]);
 }
 
-Mesh::Submesh::~Submesh()
-{
-	delete(_zone);
-}
-
-
 // Count ray crossings
 double Mesh::Submesh::crossings(const pnt3 &P)
 {
@@ -359,14 +353,6 @@ double Mesh::Submesh::crossings(const Ray& ray, bool &colinear)
 		if (colinear) return 0;
 	}
 	return nCrossings;
-}
-
-Mesh::Submesh::Zone::~Zone()
-{
-	for(auto sz: _subzones)
-	{
-		delete(sz);
-	}
 }
 
 // Copy this zone's triangles (then its subzones') into contiguous storage
@@ -458,7 +444,7 @@ void Mesh::Submesh::buildZones()
 	{
 		if (_mesh->_range.diag()(i) < _mesh->tol) return; // TODO: quadtree
 	}
-	_zone = new Submesh::Zone(_mesh->_range, this);
+	_zone = std::make_unique<Zone>(_mesh->_range, this);
 	auto iTris = std::vector<int>(_iCoord.size());
 	std::iota(iTris.begin(), iTris.end(), 0);
 	_zone->build(iTris);
@@ -521,7 +507,7 @@ void Mesh::Submesh::Zone::build(const std::vector<int>& iTris)
 				int j = (iZone - 4*i)/2;
 				int k = iZone - 4*i - 2*j;
 				auto C = _range.min() + vtr3(i*subDiag(0), j*subDiag(1), k*subDiag(2));
-				_subzones[iZone] = new Zone(Range(C, subDiag), _submesh);
+				_subzones[iZone] = std::make_unique<Zone>(Range(C, subDiag), _submesh);
 			}
 			_subzones[iZone]->build(zt);
 		}
